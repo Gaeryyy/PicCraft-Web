@@ -1,0 +1,7 @@
+*
+!server
+!server/**
+!frontend
+!frontend/**
+!THIRD_PARTY_NOTICES.md
+**/__pycache__

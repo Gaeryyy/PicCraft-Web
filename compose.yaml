@@ -1,0 +1,11 @@
+services:
+  piccraft:
+    build: .
+    ports:
+      - "127.0.0.1:8765:8765"
+    environment:
+      PICCRAFT_ORIGINS: "${PICCRAFT_ORIGINS:-}"
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m

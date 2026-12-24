@@ -1,0 +1,138 @@
+// Run with Playwright installed, from the project directory.
+const {chromium}=require("playwright"), {spawn}=require("child_process");
+const {pathToFileURL}=require("url"),path=require("path"),assert=require("node:assert/strict");
+const root=path.resolve(process.argv[2]||"newweb"),out=process.env.SHOTS;
+(async()=>{
+ const browser=await chromium.launch({channel:process.env.CHANNEL||"msedge",headless:true,args:["--enable-unsafe-swiftshader"]});
+ const server=spawn(process.env.PYTHON||"python",["-B",path.join(root,"server/app.py")],{env:{...process.env,PORT:"18765"},windowsHide:true});
+ server.stderr.on("data",chunk=>{if(!chunk.toString().includes("HTTP/1.1"))console.error(chunk.toString())});
+ try{
+ const page=await browser.newPage({viewport:{width:1080,height:760}});
+ const errors=[];
+ page.setDefaultTimeout(7000);
+ page.on("pageerror",e=>{console.error(e);errors.push(e.message)});
+ page.on("console",msg=>{if(msg.type()==="error")console.error(msg.text().slice(0,150))});
+ const shot=async name=>{if(out)await page.screenshot({path:path.join(out,name+".png")});};
+ const click=async selector=>page.locator(selector).click();
+ const btn=async name=>page.getByRole("button",{name,exact:true}).click();
+ const wait=async()=>page.waitForTimeout(260);
+ const drag=async(a,b,c,d)=>{
+  const r=await page.locator("#paper").boundingBox();
+  await page.mouse.move(r.x+r.width*a,r.y+r.height*b);
+  await page.mouse.down();await page.mouse.move(r.x+r.width*c,r.y+r.height*d,{steps:10});await page.mouse.up();
+ };
+ async function save(){
+  const [d]=await Promise.all([page.waitForEvent("download"),click("#save")]);
+  const buf=require("fs").readFileSync(await d.path());
+  const dims=await page.evaluate(async data=>{const im=new Image;im.src="data:image/png;base64,"+data;await im.decode();return [im.width,im.height];},buf.toString('base64'));
+  console.log(d.suggestedFilename(),dims);
+  assert.deepEqual(dims,await page.evaluate(()=>mode===0?[result.width,result.height]:[master.naturalWidth,master.naturalHeight]));
+  if(d.suggestedFilename().endsWith(".jpg"))assert.equal(buf.readUInt16BE(0),0xffd8);
+ }
+ async function back(){
+   await click("#homeButton");await wait();if(await page.locator("#confirm").isVisible())await btn("放弃编辑");
+ }
+ page.on('requestfailed',r=>console.log('failed',r.url().slice(0,100)));
+ page.on('response',r=>{if(r.url().includes('/api/'))console.log(r.url(),r.status())});
+ if(!process.env.ONLY_API){
+ await page.context().setOffline(true);
+ await page.goto(pathToFileURL(path.join(process.argv[3]||path.join(root,"frontend"),"index.html")).href);
+ await wait();await shot("newhome");
+ for(const img of await page.locator(".cover img").all()){
+   await img.hover();await wait();assert.ok(await page.locator("#popover").isVisible());
+ }
+ await click("#sample");await page.waitForFunction(()=>!!master);
+ for(let i=0;i<5;i++){
+   await click(".card:nth-child("+(i+1)+")");await wait();console.log("mode",i);
+   await shot("web"+i);
+   if(i===0){
+    await page.locator('[aria-label="自动数量"]').fill("0");
+    await page.selectOption('[aria-label="图案"]',"圆点");
+    await btn("添加图案");await drag(.25,.2,.38,.5);await wait();
+    const box=await page.evaluate(()=>p.manual[0]);
+    assert.deepEqual(Object.keys(box).sort(),["h","w","x","y"]);
+    const pair=()=>page.evaluate(()=>{
+     const out=surface(1,1);draw(master,out,false);
+     const bytes=c=>c.getContext("2d").getImageData(0,0,c.width,c.height).data;
+     const a=bytes(out),b=bytes(result);
+     // Canvas 预览与原 JPEG 取样的舍入误差可达两个色阶。
+     let max=0;
+     for(let i=0;i<a.length;i++){
+       const delta=Math.abs(a[i]-b[i]);
+       max=Math.max(delta,max);
+     }
+     if(max>3)throw Error("手动图案预览与导出不匹配，最大色差 "+max);
+     return [out,result].flatMap(canvas=>[0,1].map(i=>{
+      const half=surface(master.width,master.height);
+      half.getContext("2d").drawImage(canvas,-i*master.width,0);
+      return half.toDataURL();
+     }));
+    });
+    let previous=await pair();
+    for(const change of [
+      ()=>page.selectOption('[aria-label="图案"]',"星星"),
+      ()=>click(".library button:nth-child(2)"),
+      ()=>page.selectOption('[aria-label="图案"]',"文字"),
+      ()=>page.locator('[aria-label="镂空文字"]').fill("PIC"),
+      ()=>page.selectOption('[aria-label="字体"]',"Georgia")
+    ]){
+      await change();await wait();
+      const next=await pair();
+      assert.ok(next.every((v,i)=>v!==previous[i]),"手动镂空或色块碎片未更新");
+      assert.deepEqual(await page.evaluate(()=>p.manual[0]),box);
+      previous=next;
+    }
+    await drag(.05,.55,.16,.8);
+    await page.selectOption('[aria-label="图案"]',"星星");
+    await btn("撤销增删");await wait();
+    assert.deepEqual(await page.evaluate(()=>p.manual),[box]);
+    assert.ok(await page.evaluate(()=>pieces(preview.width,preview.height,p)[0].mask.path instanceof Path2D));
+    await click("#plus");const r=await page.locator("#paper").boundingBox();
+    await page.keyboard.down("Space");assert.ok(await page.locator("#original").isVisible());await page.keyboard.up("Space");
+    await click("#compare");await drag(.5,.5,.6,.5);assert.deepEqual(await page.locator("#paper").boundingBox(),r);await click("#compare");
+   }
+   if(i===1){
+    console.log("webgl",await page.evaluate(()=>shader.available()));
+    for(const key of ["glass","cmyk","dots"]){
+     await page.locator('[aria-label="滤镜"]').selectOption(key);await wait();await shot("web"+key);
+     assert.ok(await page.evaluate(()=>result.toDataURL()!==original.toDataURL()));
+    }
+   }
+   if(i===2){
+    await drag(.51,.31,.76,.72);await wait();assert.equal(await page.evaluate(()=>hits.length),1);
+    await page.locator('[aria-label="放大框尺寸 %"]').fill("35");await wait();
+    assert.equal(await page.evaluate(()=>p.boxes[0].zoom),35);await shot("webmon");
+   }
+   if(i===3){await btn("矩形保留");await drag(.29,.06,.72,.99);await click(".library button:nth-child(5)");await wait();await shot("webpatt");}
+   if(i===4){
+    for(const preset of ["像素漩涡","长条拖影","块状撕裂"]){
+     await page.locator('[aria-label="预设"]').selectOption(preset);await wait();
+     assert.ok(await page.evaluate(()=>result.toDataURL()!==original.toDataURL()));
+    }
+    await page.locator('[aria-label="故障模式"]').selectOption("终端美学");await wait();await shot("webterm");
+   }
+   await save();await back();
+ }
+ const large=await page.evaluate(()=>{const canvas=surface(1671,1540);canvas.getContext("2d").drawImage(master,0,0,1671,1540);return canvas.toDataURL().split(",")[1]});
+ await page.setInputFiles("#file",{name:"导入.png",mimeType:"image/png",buffer:Buffer.from(large,"base64")});
+ await page.waitForFunction(()=>filename==="导入.png");
+ await btn("半调风格");await page.selectOption("#format","JPEG");await wait();await save();await back();
+ await page.context().setOffline(false);
+ }else await page.waitForTimeout(2500);
+ await page.goto("http://127.0.0.1:18765/");
+ await page.waitForFunction(()=>online);
+ await click("#sample");await page.waitForFunction(()=>!!master);
+ await btn("数码监控");await btn("自动识别人脸");
+ await page.waitForFunction(()=>!busy&&p.boxes.length>0);
+ await page.locator('[aria-label="主体反选"]').check();await btn("框选主体");await drag(.31,.01,.88,.99);await btn("提取主体");
+ await page.waitForFunction(()=>!busy&&p.mask!==undefined&&!!p.mask,null,{timeout:25000});
+ await wait();await shot("sam");await back();
+ await btn("背景拼贴");await btn("自动识别主体");await page.waitForFunction(()=>!busy&&!!p.mask);
+ await click(".library button:nth-child(1)");await page.locator('[aria-label="边界方式"]').selectOption("曲线");
+ await wait();await shot("u2net");await btn("擦除涂抹");await drag(.55,.25,.75,.45);
+ await btn("撤销涂抹");await save();await back();
+ await page.setViewportSize({width:390,height:844});await wait();await shot("newmobile");
+ assert.deepEqual(errors,[]);
+ console.log("PASS");
+ }finally{server.kill();await browser.close();}
+})().catch(e=>{console.error(e);process.exitCode=1});

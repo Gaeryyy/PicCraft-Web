@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PicCraft自动视觉设计</title>
+<link rel="icon" href="assets/piccraft.svg">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<input id="file" type="file" hidden accept="image/png,image/jpeg,image/webp,image/bmp">
+<main id="home">
+ <img class="logo" src="assets/piccraft.svg" alt="PICCRAFT">
+ <p>导入一张照片，选择你想尝试的视觉风格。</p>
+ <section class="panel" id="drop">
+  <div id="preview"><span>图片预览区域</span><img id="print" alt="照片预览" hidden></div>
+  <div id="actions">
+   <h2>你的照片</h2>
+   <p>选择电脑中的照片开始。<br>支持 PNG、JPG、JPEG、BMP、WebP。</p>
+   <div class="row"><button class="primary" id="import">导入照片</button><button id="sample">使用示例图</button></div>
+   <p id="filename">尚未选择照片</p>
+  </div>
+ </section>
+ <h2>选择模式</h2>
+ <div id="cards"></div>
+ <p id="selection">当前模式：尚未选择</p>
+ <button class="link help">开发者信息</button>
+</main>
+<div id="popover" hidden><img alt="完整效果例图"></div>
+<main hidden id="studio">
+ <header>
+  <button id="homeButton">返回主页面</button><h1 id="title"></h1>
+  <button id="peek">按住看原图</button><button id="compare">分割对比</button>
+  <select id="format" aria-label="图片格式"><option>PNG</option><option>JPEG</option></select>
+  <button id="save" class="primary">导出图片</button>
+ </header>
+ <p id="tip"></p>
+ <section id="stage">
+  <div id="paper"><canvas id="result"></canvas><canvas id="original"></canvas><canvas id="overlay"></canvas><div id="divider" hidden></div></div>
+  <div id="zoom"><button id="plus" aria-label="放大">＋</button><button id="fit" title="适应窗口">100%</button><button id="minus" aria-label="缩小">−</button><button id="pan">移动</button></div>
+ </section>
+ <section class="panel" id="controls">
+  <div class="row"><h2>参数调整</h2><small id="size"></small><button id="reset">恢复默认</button></div>
+  <div id="params"></div>
+ </section>
+</main>
+<footer><span id="status">就绪</span><button id="connection" class="link">AI 服务设置</button></footer>
+<dialog id="manual"><h2>2026 SCUT 软件工程设计</h2>
+<p>陈秋如　周丹璐　隆雯涛</p>
+<p>导入照片或点击示例图，选择下方模式。滚轮缩放，拖动画布平移。按住空格临时查看原图，分割对比时左右拖动分隔线。</p>
+<p>网页端默认在本地编辑。使用 AI 时仅发送当前照片的预览图和必要选区，服务端不保存照片。可在右下角设置服务地址。</p>
+<p>使用 Paper Shaders、YuNet、MobileSAM、U²-Net、OpenCV 和 ONNX Runtime。字标字体 In My Closet · Little Starseed。</p>
+<form method="dialog"><button>关闭</button></form></dialog>
+<dialog id="service">
+ <h2>AI 服务设置</h2>
+ <p>和后端一起打开时会自动连接。独立网页可填写服务根地址。仅在点击识别、提取或人脸保护时发送预览图。</p>
+ <input type="url" id="address" placeholder="https://你的域名" aria-label="AI 服务地址">
+ <p id="health"></p>
+ <div class="row"><button id="connect" class="primary">连接服务</button><button id="offline">仅本地</button><form method="dialog"><button>关闭</button></form></div>
+</dialog>
+<dialog id="confirm"><h2>放弃当前编辑？</h2><p>返回主页后将保留导入的照片。未导出的修改会丢失。</p><form method="dialog" class="row"><button value="yes">放弃编辑</button><button autofocus value="no" class="primary">继续编辑</button></form></dialog>
+<div hidden id="notice" role="status"></div>
+<script src="sample.js"></script>
+<script src="assets/library.js"></script>
+<script src="assets/paper-dots.bundle.js"></script>
+<script src="shader.js"></script>
+<script src="canvas.js"></script>
+<script src="hollow.js"></script>
+<script src="monitor.js"></script>
+<script src="mask.js"></script>
+<script src="glitch.js"></script>
+<script src="config.js"></script>
+<script src="app.js"></script>
+<script src="ui.js"></script>
+<script src="viewport.js"></script>
+<script src="controls.js"></script>
+<script src="api.js"></script>
+<script src="interaction.js"></script>
+</body></html>
