@@ -37,9 +37,14 @@ const root=path.resolve(process.argv[2]||"newweb"),out=process.env.SHOTS;
  if(!process.env.ONLY_API){
  await page.context().setOffline(true);
  await page.goto(pathToFileURL(path.join(process.argv[3]||path.join(root,"frontend"),"index.html")).href);
+ assert.equal(await page.locator(".card:enabled").count(),5);
+ assert.equal(await page.locator(".cover img").count(),6);
+ assert.ok(await page.evaluate(()=>Array.from(document.querySelectorAll(".cover img")).every(img=>img.naturalWidth>0)));
+ assert.ok(await page.evaluate(()=>typeof SHAPES==="undefined"&&typeof PATTERNS==="undefined"));
  await wait();await shot("newhome");
  for(const img of await page.locator(".cover img").all()){
    await img.hover();await wait();assert.ok(await page.locator("#popover").isVisible());
+   assert.match(await page.locator("#popover img").getAttribute("src"),/\.jpg$/);
  }
  await click("#sample");await page.waitForFunction(()=>!!master);
  for(let i=0;i<5;i++){
@@ -132,6 +137,29 @@ const root=path.resolve(process.argv[2]||"newweb"),out=process.env.SHOTS;
  await wait();await shot("u2net");await btn("擦除涂抹");await drag(.55,.25,.75,.45);
  await btn("撤销涂抹");await save();await back();
  await page.setViewportSize({width:390,height:844});await wait();await shot("newmobile");
+ assert.deepEqual((await page.locator("#actions p").first().innerText()).split("\n").slice(0,3),
+   ["让你的照片更加有趣吧，","选择一张你喜欢的照片，","随意地开始！"]);
+ await btn("背景拼贴");
+ await page.waitForFunction(()=>document.querySelectorAll(".library img").length===58&&
+   Array.from(document.querySelectorAll(".library img")).every(img=>img.complete&&img.naturalWidth>0&&img.naturalWidth<=112));
+ for(const [width,height] of [[390,844],[320,568],[360,800],[844,390]]){
+   await page.setViewportSize({width,height});await wait();
+   const tools=await page.locator("#peek,#compare,#format,#save").evaluateAll(els=>els.map(el=>el.getBoundingClientRect()));
+   const header=await page.locator("#studio header").boundingBox();
+   assert.equal(tools.length,4);
+   assert.ok(tools.every(t=>Math.abs(t.y+t.height/2-tools[0].y-tools[0].height/2)<1));
+   assert.ok(tools[0].x>=header.x-1&&Math.abs(tools[3].right-header.x-header.width)<1);
+   const bounds=await page.locator("#stage").boundingBox();
+   await page.locator("#controls").evaluate(el=>el.scrollTop=el.scrollHeight);
+   await wait();
+   assert.deepEqual(await page.locator("#stage").boundingBox(),bounds);
+   assert.ok(await page.evaluate(()=>scrollY===0&&$("controls").scrollTop>0&&$("controls").getBoundingClientRect().bottom<=innerHeight));
+ }
+ await click(".library button:last-child");
+ await page.waitForFunction(()=>p.patterns.includes(57)&&patterns[57].naturalWidth>0);
+ await btn("清空图案");await btn("随机图案");
+ await page.waitForFunction(()=>p.patterns.length===1&&!p.pending.size);
+ await back();
  assert.deepEqual(errors,[]);
  console.log("PASS");
  }finally{server.kill();await browser.close();}

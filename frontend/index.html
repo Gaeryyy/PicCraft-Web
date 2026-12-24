@@ -16,13 +16,19 @@
   <div id="preview"><span>图片预览区域</span><img id="print" alt="照片预览" hidden></div>
   <div id="actions">
    <h2>你的照片</h2>
-   <p>选择电脑中的照片开始。<br>支持 PNG、JPG、JPEG、BMP、WebP。</p>
+   <p>让你的照片更加有趣吧，<br>选择一张你喜欢的照片，<br>随意地开始！<br>支持 PNG、JPG、JPEG、BMP、WebP。</p>
    <div class="row"><button class="primary" id="import">导入照片</button><button id="sample">使用示例图</button></div>
    <p id="filename">尚未选择照片</p>
   </div>
  </section>
  <h2>选择模式</h2>
- <div id="cards"></div>
+ <div id="cards">
+  <button class="card" disabled><span class="cover"><img src="assets/covers/hollow.webp" alt=""></span>镂空拼接</button>
+  <button class="card" disabled><span class="cover"><img src="assets/covers/halftone.webp" alt=""></span>半调风格</button>
+  <button class="card" disabled><span class="cover"><img src="assets/covers/monitor.webp" alt=""><img src="assets/covers/subject.webp" alt=""></span>数码监控</button>
+  <button class="card" disabled><span class="cover"><img src="assets/covers/collage.webp" alt=""></span>背景拼贴</button>
+  <button class="card" disabled><span class="cover"><img src="assets/covers/glitch.webp" alt=""></span>数码故障</button>
+ </div>
  <p id="selection">当前模式：尚未选择</p>
  <button class="link help">开发者信息</button>
 </main>
@@ -30,9 +36,11 @@
 <main hidden id="studio">
  <header>
   <button id="homeButton">返回主页面</button><h1 id="title"></h1>
-  <button id="peek">按住看原图</button><button id="compare">分割对比</button>
-  <select id="format" aria-label="图片格式"><option>PNG</option><option>JPEG</option></select>
-  <button id="save" class="primary">导出图片</button>
+  <div class="editor-actions">
+   <button id="peek">按住看原图</button><button id="compare">分割对比</button>
+   <select id="format" aria-label="图片格式"><option>PNG</option><option>JPEG</option></select>
+   <button id="save" class="primary">导出图片</button>
+  </div>
  </header>
  <p id="tip"></p>
  <section id="stage">

@@ -4,7 +4,7 @@ function geometry(w,h,s){
  return {horizontal,pw,ph,W:w+(horizontal?pw:0),H:h+(horizontal?0:ph),
          ox:s.side==="左"?pw:0,oy:s.side==="上"?ph:0,px:s.side==="右"?w:0,py:s.side==="下"?h:0};
 }
-const vectorShapes=new Map(SHAPES.map(([name,readable,aspect,d])=>[name,{readable,aspect,path:new Path2D(d)}]));
+const vectorShapes=new Map();
 function stencil(spec){
  if(vectorShapes.has(spec.shape))return vectorShapes.get(spec.shape);
  if(["音符","文字"].includes(spec.shape)){

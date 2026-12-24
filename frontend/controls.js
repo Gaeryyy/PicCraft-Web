@@ -59,12 +59,12 @@ function controls(){
  const edit=fn=>()=>{fn();changed(true);};
  const use=name=>()=>{setTool(name);controls();};
  const fonts=["Consolas","Microsoft YaHei","Arial","SimSun","KaiTi","Georgia","Courier New"];
- function grid(list,active,choose){
+ function grid(list,active,choose,asyncSelect=false){
    const div=document.createElement("div");div.className="library";
    list.forEach(([title,src],i)=>{
      const btn=document.createElement("button"),im=new Image();im.alt=btn.title=title;im.src=src;
      btn.classList.toggle("active",active(i));
-     btn.onclick=()=>{choose(i);changed(false);[...div.children].forEach((el,j)=>el.classList.toggle("active",active(j)));};
+     btn.onclick=asyncSelect?()=>choose(i):()=>{choose(i);changed(false);[...div.children].forEach((el,j)=>el.classList.toggle("active",active(j)));};
      btn.append(im);div.append(btn);
    });
    group.append(div);
@@ -174,11 +174,10 @@ function controls(){
    range("margin","填充边界偏移",-20,20);color("color","背景填色");
    row({"白色":edit(()=>p.color="#ffffff"),"推荐色":edit(()=>p.color=recommended())});
    section("3 · 背景图案（可多选）");
-   grid(PATTERNS.map((v,i)=>["图案 "+(i+1),v]),i=>p.patterns.includes(i),i=>{
-     p.patterns=p.patterns.includes(i)?p.patterns.filter(n=>n!==i):[...p.patterns,i];
-   });
+   grid(patternIcons.map((v,i)=>["图案 "+(i+1),v]),i=>p.patterns.includes(i),choosePattern,true);
+   markPatterns();
    section("4 · 图案排布");color("accent","图案颜色");range("scale","图案密度",1,10);
-   row({"清空图案":edit(()=>p.patterns=[]),"随机图案":edit(()=>p.patterns=[Math.floor(Math.random()*patterns.length)]),"重新排列":edit(()=>p.seed+=71)});
+   row({"清空图案":edit(()=>{p.pending.clear();p.patterns=[];}),"随机图案":()=>choosePattern(Math.floor(Math.random()*patternIcons.length),true),"重新排列":edit(()=>p.seed+=71)});
    break;
  }
  case 4:{

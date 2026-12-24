@@ -13,7 +13,7 @@ function showPop(img,card){
     const available=(left?r.left:innerWidth-r.right)-44;
     const scale=Math.min(Math.max(available,200)/img.naturalWidth,(innerHeight-50)/img.naturalHeight,620/img.naturalWidth,530/img.naturalHeight);
     const target=pop.firstElementChild;
-    target.src=img.src;target.width=img.naturalWidth*scale;target.height=img.naturalHeight*scale;
+    target.src=img.src.replace(/\.webp$/,".jpg");target.width=img.naturalWidth*scale;target.height=img.naturalHeight*scale;
     pop.hidden=false;
     pop.style.left=clamp(left?r.left-pop.offsetWidth-12:r.right+12,8,innerWidth-pop.offsetWidth-8)+"px";
     pop.style.top=clamp(r.top+(r.height-pop.offsetHeight)/2,8,innerHeight-pop.offsetHeight-8)+"px";

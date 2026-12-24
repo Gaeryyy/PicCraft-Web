@@ -1,12 +1,70 @@
 "use strict";
 const $=id=>document.getElementById(id);
-const names=["镂空拼接","半调风格","数码监控","背景拼贴","数码故障"];
-const covers=[["hollow"],["halftone"],["monitor","subject"],["collage"],["glitch"]];
+const cards=Array.from($("cards").children);
+const names=cards.map(card=>card.textContent.trim());
 const stage=$("stage"),paper=$("paper"),result=$("result"),original=$("original"),overlay=$("overlay");
 const full=()=>({x:0,y:0,w:1,h:1});
-const patterns=PATTERNS.map(src=>{const img=new Image();img.src=src;return img;});
-const libraryReady=Promise.all(patterns.map(img=>img.decode()));
-const gpuReady=shader.start().catch(()=>false);
+let patterns=[],selectionId=0;
+const resources=new Map();
+function loadLibrary(name){
+ if(!resources.has(name)){
+   const ready=new Promise((resolve,reject)=>{
+     const script=document.createElement("script");
+     script.src="assets/"+name+".js";
+     script.onload=resolve;
+     script.onerror=()=>{resources.delete(name);script.remove();reject(Error(name));};
+     document.head.append(script);
+   });
+   resources.set(name,ready);
+ }
+ return resources.get(name);
+}
+async function prepareMode(index){
+ if(index===0){
+   await loadLibrary("shapes");
+   if(!vectorShapes.size)for(const [name,readable,aspect,d] of SHAPES)
+     vectorShapes.set(name,{readable,aspect,path:new Path2D(d)});
+ }else if(index===1){
+   if(!shader.available())await shader.start().catch(()=>false);
+ }else if(index===3)await loadLibrary("patterns");
+}
+// Only decode selected artwork. The grid uses small, high-contrast PNGs.
+async function choosePattern(index,replace=false){
+ const state=p;
+ if(replace)state.pending.clear();
+ if(state.pending.has(index)){
+   state.pending.delete(index);
+ }else if(!replace&&state.patterns.includes(index)){
+   state.patterns=state.patterns.filter(i=>i!==index);
+ }else{
+   const token=Symbol();
+   state.pending.set(index,token);
+   markPatterns();
+   try{
+     if(!patterns[index]){
+       await loadLibrary("patterns/"+index);
+       const img=new Image();img.src=patternSources[index];
+       await img.decode();
+       patterns[index]=img;
+     }
+     if(state!==p||state.pending.get(index)!==token)return;
+     state.patterns=replace?[index]:[...state.patterns,index];
+   }catch{
+     if(state===p&&state.pending.get(index)===token)toast("图案加载失败，请点按重试");
+     return;
+   }finally{
+     if(state.pending.get(index)===token)state.pending.delete(index);
+     if(state===p)markPatterns();
+   }
+ }
+ markPatterns();changed();
+}
+function markPatterns(){
+ document.querySelectorAll("#params .library button").forEach((btn,i)=>{
+   btn.classList.toggle("active",p.patterns.includes(i));
+   btn.setAttribute("aria-busy",String(p.pending.has(i)));
+ });
+}
 let toastTimer,popTimer,master,filename,preview,loading=0,mode=0,p,raf,tool="移动",drag,dirty=false;
 let zoom=1,tx=0,ty=0,split=false,position=.5,peek=false;
 let hits=[],maskUndo=[],hollowUndo=[],brush=22;
@@ -24,31 +82,38 @@ function defaults(){
  {shape:"水滴",font:"Microsoft YaHei",text:"LOVE",scale:100,side:"右",ratio:100,placement:"对称镂空",symmetry:"严格模式",distribution:"均衡镂空",count:20,overlap:true,seed:1,color:"#000000",manual:[],deleted:[],hidden:[]},
  {filter:"dots",...Object.fromEntries(Object.entries(FILTERS).map(([key,c])=>[key,filterValues(c)]))},
  {boxes:[],index:0,color:"#ff3030",line:2,font:"Consolas",fontSize:9,layout:"监控取景器",tone:"冷色",scan:18,camera:"CAMERA 0.2",timestamp:"23:12:07",warning:true,showZoom:true,invert:false,regions:[],style:"方块",block:16,gap:15,bg:"原色",tint:"#93a8c9",blur:30,base:true,grain:true,shade:false},
- {regions:[],patterns:[],scale:5,accent:"#20242b",color:"#ffffff",edge:"横竖线",detail:16,margin:0,seed:1},
+ {regions:[],patterns:[],pending:new Map(),scale:5,accent:"#20242b",color:"#ffffff",edge:"横竖线",detail:16,margin:0,seed:1},
  {kind:"压缩故障",preset:"块状撕裂",area:"自动天空",regions:[],dir:"横向",strength:70,block:22,rgb:4,streak:30,noise:10,seed:7,faces:[],layout:"bands",density:22,size:14,curve:0,font:"Consolas",bold:false,filter:0,mix:0,dark:"#000000",light:"#ffffff",c1:"#000000",c2:"#444444",opacity:85,glow:0,blur:0,pool:"js",custom:"",combine:true,scan:0,char:0,heavy:0,heavyType:"数据拖影"}
  ][mode];
 }
-names.forEach((name,i)=>{
- const card=document.createElement("button");card.className="card";
- const cover=document.createElement("span");cover.className="cover";
- for(const key of covers[i]){
-   const img=new Image();img.src="assets/covers/"+key+".jpg";img.alt="";
-   img.onmouseenter=()=>showPop(img,card);img.onmouseleave=()=>hidePop();cover.append(img);
+cards.forEach((card,i)=>{
+ const name=names[i];
+ for(const img of card.querySelectorAll("img")){
+   img.onmouseenter=()=>showPop(img,card);img.onmouseleave=()=>hidePop();
  }
- card.append(cover,name);
+ card.disabled=false;
  card.onclick=async()=>{
    hidePop();
    if(!master){toast("请先导入照片，或使用示例图");return;}
-   await Promise.all([gpuReady,libraryReady]);
+   const id=++selectionId;
+   $("selection").textContent="正在加载"+name+"…";
+   try{await prepareMode(i);}
+   catch{
+     if(id===selectionId)$("selection").textContent=name+"素材加载失败，请再点一次重试";
+     return;
+   }
+   if(id!==selectionId)return;
    mode=i;
    for(const el of $("cards").children)el.classList.toggle("active",el===card);
    $("selection").textContent="当前模式："+name;$("title").textContent=name;$("status").textContent="已选择"+name;
    $("home").hidden=true;$("studio").hidden=false;
    document.title=name+" · PICCRAFT";window.scrollTo(0,0);reset();
  };
- $("cards").append(card);
+
 });
 async function loadPhoto(src,name){
+ ++selectionId;
+ $("selection").textContent="当前模式：尚未选择";
  const serial=++loading;
  try{
    const img=new Image();img.src=src;await img.decode();
@@ -132,6 +197,7 @@ function uniforms(p){
  return v;
 }
 $("save").onclick=async()=>{
+ if(p.pending?.size)return toast("图案加载中，请稍后导出");
  const jpg=$("format").value==="JPEG",label=names[mode];
  $("save").disabled=true;
  try{
