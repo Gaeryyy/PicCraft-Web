@@ -1,4 +1,17 @@
 "use strict";
+// Reuse small PNGs instead of decoding long SVG data URLs on every controls rebuild.
+function shapeIcon(shape){
+ if(!shape.icon){
+   const scale=128/Math.max(1,shape.aspect);
+   const canvas=surface(Math.round(shape.aspect*scale),Math.round(scale));
+   const ctx=canvas.getContext("2d");
+   ctx.scale(canvas.width/shape.aspect,canvas.height);
+   ctx.fillStyle="#20242b";
+   ctx.fill(shape.path,"evenodd");
+   shape.icon=canvas.toDataURL();
+ }
+ return shape.icon;
+}
 function recommended(){
  const t=surface(16,16).getContext("2d");t.drawImage(preview,0,0,16,16);
  const data=t.getImageData(0,0,16,16).data,i=4*Math.floor(Math.random()*256);
@@ -82,7 +95,7 @@ function controls(){
    select("shape","图案",["爱心","圆点","水滴","音符","星星","文字",...SHAPES.map(s=>s[0])]);
    if(p.shape==="文字"){text("text","镂空文字");select("font","字体",fonts);}
    range("scale","图案大小 %",20,300);range("count","自动数量",0,60);
-   grid(SHAPES.map(([n,,a,d])=>[n,"data:image/svg+xml,"+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+a+' 1"><path fill-rule="evenodd" d="'+d+'"/></svg>')]),i=>SHAPES[i][0]===p.shape,i=>{
+   grid(SHAPES.map(([name])=>[name,shapeIcon(vectorShapes.get(name))]),i=>SHAPES[i][0]===p.shape,i=>{
      const resetText=p.shape==="文字";p.shape=SHAPES[i][0];root.querySelector('select').value=p.shape;
      if(resetText)controls();
    });

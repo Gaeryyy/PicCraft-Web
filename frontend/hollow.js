@@ -1,3 +1,7 @@
+function defaultPanel(w,h){
+ const ratio=w===h?100:clamp(Math.round(100*Math.abs(w-h)/Math.min(w,h)),30,100);
+ return {side:w>h?"下":"右",ratio};
+}
 function geometry(w,h,s){
  const horizontal=["左","右"].includes(s.side),r=s.ratio/100;
  const pw=horizontal?Math.max(1,Math.round(w*r)):w,ph=horizontal?h:Math.max(1,Math.round(h*r));
@@ -11,7 +15,7 @@ function stencil(spec){
    const font="bold 160px "+spec.font;
    const text=spec.shape==="音符"?"♪":spec.text||"LOVE";
    const ctx=surface(1,1).getContext("2d");ctx.font=font;
-   return {font,text,aspect:Math.max(.4,ctx.measureText(text).width/160),readable:true};
+   return {font,text,aspect:Math.max(.4,ctx.measureText(text).width/160)};
  }
  const path=new Path2D();
  if(spec.shape==="星星"){
@@ -66,7 +70,7 @@ function hollow(img,out,s,live){
    else{d.font=mask.font;d.textBaseline="middle";d.scale(stamp.width/(160*mask.aspect),stamp.height/160);d.fillText(mask.text,0,80);}
    d.resetTransform();
    let x,y,flipX=false,flipY=false,scale=1;
-   const special=mask.readable&&s.symmetry==="文字特殊模式";
+   const special=s.symmetry==="文字特殊模式";
    if(s.placement==="对称镂空"){
      x=horizontal?(s.side==="左"?pw:w)-b.x-b.w:b.x;
      y=horizontal?b.y:(s.side==="上"?ph:h)-b.y-b.h;

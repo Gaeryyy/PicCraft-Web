@@ -51,6 +51,46 @@ const root=path.resolve(process.argv[2]||"newweb"),out=process.env.SHOTS;
    await click(".card:nth-child("+(i+1)+")");await wait();console.log("mode",i);
    await shot("web"+i);
    if(i===0){
+    assert.deepEqual(await page.evaluate(()=>[p.side,p.ratio,result.width,result.height]),["下",33,736,735]);
+    assert.deepEqual(await page.evaluate(()=>[defaultPanel(400,600),defaultPanel(400,400),defaultPanel(420,400),defaultPanel(300,960)]),
+      [{side:"右",ratio:50},{side:"右",ratio:100},{side:"下",ratio:30},{side:"右",ratio:100}]);
+    assert.ok(await page.evaluate(()=>{
+      const swatch=surface(16,16).getContext("2d");
+      swatch.drawImage(preview,0,0,16,16);
+      const pixels=swatch.getImageData(0,0,16,16).data;
+      for(let i=0;i<pixels.length;i+=4)
+        if(p.color==="#"+Array.from(pixels.slice(i,i+3),n=>n.toString(16).padStart(2,"0")).join(""))return true;
+      return false;
+    }));
+    await page.setViewportSize({width:375,height:812});
+    const broken=await page.evaluate(async()=>{
+      const icons=[...document.querySelectorAll(".library img")];
+      if(icons.length!==37)throw Error("图标数量不符");
+      const ctx=surface(64,64).getContext("2d",{willReadFrequently:true});
+      const failures=[];
+      for(const img of icons){
+        await img.decode();
+        ctx.clearRect(0,0,64,64);ctx.drawImage(img,0,0,64,64);
+        if(!ctx.getImageData(0,0,64,64).data.some((v,i)=>i%4===3&&v>80))failures.push(img.alt);
+      }
+      return failures;
+    });
+    assert.deepEqual(broken,[]);
+    await page.setViewportSize({width:1080,height:760});
+    await page.selectOption('[aria-label="色块方向"]',"右");
+    await btn("恢复等大");await wait();
+    assert.deepEqual(await page.evaluate(()=>{
+      const src=surface(120,120),ctx=src.getContext("2d"),out=surface(1,1);
+      ctx.fillStyle="red";ctx.fillRect(0,0,60,120);
+      ctx.fillStyle="blue";ctx.fillRect(60,0,60,120);
+      return [...vectorShapes.keys(),"水滴","爱心","圆点","星星","音符","文字"].filter(shape=>{
+        const spec={...p,shape,manual:[{x:0,y:0,w:1,h:1}],count:0,color:"#ffffff",symmetry:"文字特殊模式"};
+        hollow(src,out,spec,false);
+        const a=out.getContext("2d").getImageData(120,0,120,120).data;
+        return !a.some((v,i)=>i%4===1&&v<150)||a.some((v,i)=>i%4===1&&v<150&&
+          (Math.floor(i/4)%120<59?a[i-1]<a[i+1]:Math.floor(i/4)%120>60&&a[i+1]<a[i-1]));
+      });
+    }),[]);
     await page.locator('[aria-label="自动数量"]').fill("0");
     await page.selectOption('[aria-label="图案"]',"圆点");
     await btn("添加图案");await drag(.25,.2,.38,.5);await wait();

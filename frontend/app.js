@@ -22,8 +22,8 @@ function loadLibrary(name){
 async function prepareMode(index){
  if(index===0){
    await loadLibrary("shapes");
-   if(!vectorShapes.size)for(const [name,readable,aspect,d] of SHAPES)
-     vectorShapes.set(name,{readable,aspect,path:new Path2D(d)});
+   if(!vectorShapes.size)for(const [name,,aspect,d] of SHAPES)
+     vectorShapes.set(name,{aspect,path:new Path2D(d)});
  }else if(index===1){
    if(!shader.available())await shader.start().catch(()=>false);
  }else if(index===3)await loadLibrary("patterns");
@@ -79,7 +79,7 @@ function filterValues(config){
 }
 function defaults(){
  return [
- {shape:"水滴",font:"Microsoft YaHei",text:"LOVE",scale:100,side:"右",ratio:100,placement:"对称镂空",symmetry:"严格模式",distribution:"均衡镂空",count:20,overlap:true,seed:1,color:"#000000",manual:[],deleted:[],hidden:[]},
+ {shape:"水滴",font:"Microsoft YaHei",text:"LOVE",scale:100,placement:"对称镂空",symmetry:"严格模式",distribution:"均衡镂空",count:20,overlap:true,seed:1,manual:[],deleted:[],hidden:[]},
  {filter:"dots",...Object.fromEntries(Object.entries(FILTERS).map(([key,c])=>[key,filterValues(c)]))},
  {boxes:[],index:0,color:"#ff3030",line:2,font:"Consolas",fontSize:9,layout:"监控取景器",tone:"冷色",scan:18,camera:"CAMERA 0.2",timestamp:"23:12:07",warning:true,showZoom:true,invert:false,regions:[],style:"方块",block:16,gap:15,bg:"原色",tint:"#93a8c9",blur:30,base:true,grain:true,shade:false},
  {regions:[],patterns:[],pending:new Map(),scale:5,accent:"#20242b",color:"#ffffff",edge:"横竖线",detail:16,margin:0,seed:1},
@@ -133,6 +133,7 @@ async function loadPhoto(src,name){
 }
 function reset(){
  p={...defaults(),revision:0,brush:22,termRgb:0,palette:0};dirty=false;drag=null;hits=[];hollowUndo=[];maskUndo=[];
+ if(mode===0)Object.assign(p,defaultPanel(master.naturalWidth,master.naturalHeight),{color:recommended()});
  if(mode===4)applyPreset();
  split=peek=false;position=.5;zoom=1;tx=ty=0;
  tool=mode===2?"添加监控框":"移动";$("controls").scrollTop=0;
