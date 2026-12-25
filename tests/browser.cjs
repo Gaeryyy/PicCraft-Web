@@ -135,6 +135,9 @@ const root=path.resolve(process.argv[2]||"newweb"),out=process.env.SHOTS;
     await click("#plus");const r=await page.locator("#paper").boundingBox();
     await page.keyboard.down("Space");assert.ok(await page.locator("#original").isVisible());await page.keyboard.up("Space");
     await click("#compare");await drag(.5,.5,.6,.5);assert.deepEqual(await page.locator("#paper").boundingBox(),r);await click("#compare");
+    await page.reload();await page.waitForFunction(()=>p?.geometry&&mode===0);
+    assert.deepEqual(await page.evaluate(()=>p.manual),[box]);
+    assert.equal(await page.evaluate(()=>zoom),1.25);
    }
    if(i===1){
     console.log("webgl",await page.evaluate(()=>shader.available()));
@@ -155,13 +158,16 @@ const root=path.resolve(process.argv[2]||"newweb"),out=process.env.SHOTS;
      assert.ok(await page.evaluate(()=>result.toDataURL()!==original.toDataURL()));
     }
     await page.locator('[aria-label="故障模式"]').selectOption("终端美学");await wait();await shot("webterm");
+    await page.reload();await page.waitForFunction(()=>mode===4&&p?.kind==="终端美学");
    }
    await save();await back();
  }
  const large=await page.evaluate(()=>{const canvas=surface(1671,1540);canvas.getContext("2d").drawImage(master,0,0,1671,1540);return canvas.toDataURL().split(",")[1]});
  await page.setInputFiles("#file",{name:"导入.png",mimeType:"image/png",buffer:Buffer.from(large,"base64")});
  await page.waitForFunction(()=>filename==="导入.png");
- await btn("半调风格");await page.selectOption("#format","JPEG");await wait();await save();await back();
+ await btn("半调风格");await page.selectOption("#format","JPEG");await wait();
+ await page.reload();await page.waitForFunction(()=>!!p&&mode===1&&master.naturalWidth===1671);
+ assert.equal(await page.inputValue("#format"),"JPEG");await save();await back();
  await page.context().setOffline(false);
  }else await page.waitForTimeout(2500);
  await page.goto("http://127.0.0.1:18765/");
@@ -171,7 +177,11 @@ const root=path.resolve(process.argv[2]||"newweb"),out=process.env.SHOTS;
  await page.waitForFunction(()=>!busy&&p.boxes.length>0);
  await page.locator('[aria-label="主体反选"]').check();await btn("框选主体");await drag(.31,.01,.88,.99);await btn("提取主体");
  await page.waitForFunction(()=>!busy&&p.mask!==undefined&&!!p.mask,null,{timeout:25000});
- await wait();await shot("sam");await back();
+ await wait();await shot("sam");
+ const beforeReload=await page.evaluate(()=>[p.boxes,p.mask.toDataURL()]);
+ await page.reload();await page.waitForFunction(()=>mode===2&&p?.mask);
+ assert.deepEqual(await page.evaluate(()=>[p.boxes,p.mask.toDataURL()]),beforeReload);
+ await back();
  await btn("背景拼贴");await btn("自动识别主体");await page.waitForFunction(()=>!busy&&!!p.mask);
  await click(".library button:nth-child(1)");await page.locator('[aria-label="边界方式"]').selectOption("曲线");
  await wait();await shot("u2net");await btn("擦除涂抹");await drag(.55,.25,.75,.45);
@@ -199,7 +209,24 @@ const root=path.resolve(process.argv[2]||"newweb"),out=process.env.SHOTS;
  await page.waitForFunction(()=>p.patterns.includes(57)&&patterns[57].naturalWidth>0);
  await btn("清空图案");await btn("随机图案");
  await page.waitForFunction(()=>p.patterns.length===1&&!p.pending.size);
+ await page.setViewportSize({width:390,height:844});
+ await btn("保留涂抹");await wait();
+ const cdp=await page.context().newCDPSession(page);
+ const touch=(type,...points)=>cdp.send("Input.dispatchTouchEvent",{type,touchPoints:points});
+ const r=await page.locator("#paper").boundingBox();
+ const finger=(id,dx)=>({id,x:r.x+r.width/2+dx,y:r.y+r.height/2});
+ await touch("touchStart",finger(1,-35));
+ await touch("touchStart",finger(1,-35),finger(2,35));
+ await touch("touchMove",finger(1,-65),finger(2,85));
+ await touch("touchEnd");await wait();
+ assert.ok(await page.evaluate(()=>zoom>2&&tx>0&&!p.mask&&!drag&&!fingers.size));
+ await click("#compare");await wait();
+ const view=await page.evaluate(()=>[p.patterns,zoom,tx,ty,split]);
+ await page.reload();await page.waitForFunction(()=>mode===3&&!!p&&patterns[p.patterns[0]]);
+ await wait();
+ assert.deepEqual(await page.evaluate(()=>[p.patterns,zoom,tx,ty,split]),view);
  await back();
+ await page.reload();await wait();assert.ok(await page.isVisible("#home"));
  assert.deepEqual(errors,[]);
  console.log("PASS");
  }finally{server.kill();await browser.close();}

@@ -28,7 +28,13 @@ async function prepareMode(index){
    if(!shader.available())await shader.start().catch(()=>false);
  }else if(index===3)await loadLibrary("patterns");
 }
-// Only decode selected artwork. The grid uses small, high-contrast PNGs.
+async function loadPattern(index){
+ if(patterns[index])return;
+ await loadLibrary("patterns/"+index);
+ const img=new Image();img.src=patternSources[index];
+ await img.decode();
+ patterns[index]=img;
+}
 async function choosePattern(index,replace=false){
  const state=p;
  if(replace)state.pending.clear();
@@ -41,12 +47,7 @@ async function choosePattern(index,replace=false){
    state.pending.set(index,token);
    markPatterns();
    try{
-     if(!patterns[index]){
-       await loadLibrary("patterns/"+index);
-       const img=new Image();img.src=patternSources[index];
-       await img.decode();
-       patterns[index]=img;
-     }
+     await loadPattern(index);
      if(state!==p||state.pending.get(index)!==token)return;
      state.patterns=replace?[index]:[...state.patterns,index];
    }catch{
@@ -103,15 +104,20 @@ cards.forEach((card,i)=>{
      return;
    }
    if(id!==selectionId)return;
-   mode=i;
-   for(const el of $("cards").children)el.classList.toggle("active",el===card);
-   $("selection").textContent="当前模式："+name;$("title").textContent=name;$("status").textContent="已选择"+name;
-   $("home").hidden=true;$("studio").hidden=false;
-   document.title=name+" · PICCRAFT";window.scrollTo(0,0);reset();
+   draft.clear();openStudio(i);reset();
  };
 
 });
-async function loadPhoto(src,name){
+function openStudio(i){
+ mode=i;
+ const name=names[i];
+ cards.forEach((el,j)=>el.classList.toggle("active",i===j));
+ $("selection").textContent="当前模式："+name;$("title").textContent=name;$("status").textContent="已选择"+name;
+ $("home").hidden=true;$("studio").hidden=false;
+ document.title=name+" · PICCRAFT";window.scrollTo(0,0);
+}
+let sourceFile=null;
+async function loadPhoto(src,name,file=null){
  ++selectionId;
  $("selection").textContent="当前模式：尚未选择";
  const serial=++loading;
@@ -124,11 +130,12 @@ async function loadPhoto(src,name){
    const s=Math.min(1,1400/Math.max(w,h));
    preview=surface(Math.max(1,Math.round(w*s)),Math.max(1,Math.round(h*s)));
    preview.getContext("2d").drawImage(img,0,0,preview.width,preview.height);
-   master=img;filename=name;
+   master=img;filename=name;sourceFile=file;
    $("filename").textContent=name;$("print").src=preview.toDataURL();$("print").hidden=false;
    $("import").textContent="更换照片";$("status").textContent="已选择照片 · "+w+" × "+h;
    $("selection").textContent="当前模式：尚未选择";
    for(const el of $("cards").children)el.classList.remove("active");
+   return true;
  }catch(e){toast(e.name==="Error"?e.message:"无法读取这张图片");}
 }
 function reset(){
@@ -137,10 +144,11 @@ function reset(){
  if(mode===4)applyPreset();
  split=peek=false;position=.5;zoom=1;tx=ty=0;
  tool=mode===2?"添加监控框":"移动";$("controls").scrollTop=0;
- controls();compareView();render();
+ controls();compareView();render();draft.save();
 }
 $("reset").onclick=reset;
 function home(){
+ draft.clear();
  p=null;cancelAnimationFrame(raf);$("studio").hidden=true;$("home").hidden=false;
  document.title="PicCraft自动视觉设计";$("status").textContent="已选择"+names[mode];window.scrollTo(0,0);
 }
@@ -148,6 +156,7 @@ $("homeButton").onclick=()=>{if(dirty){$("confirm").returnValue="no";$("confirm"
 $("confirm").onclose=()=>{if($("confirm").returnValue==="yes")home();};
 function changed(rebuild=false){
  dirty=true;if(rebuild)controls();render();
+ if(!drag)draft.save();
 }
 function render(){
  cancelAnimationFrame(raf);

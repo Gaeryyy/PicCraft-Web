@@ -36,5 +36,5 @@ async function importFile(file){
   if(!file)return;
   if(!/\.(jpg|jpeg|png|webp|bmp)$/i.test(file.name))return toast("请使用 JPG、PNG、WebP 或 BMP 图片");
   const url=URL.createObjectURL(file);
-  try{await loadPhoto(url,file.name);}finally{URL.revokeObjectURL(url);}
+  try{return await loadPhoto(url,file.name,file);}finally{URL.revokeObjectURL(url);}
 }
